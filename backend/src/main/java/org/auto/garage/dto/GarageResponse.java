@@ -1,0 +1,11 @@
+package org.auto.garage.dto;
+
+public record GarageResponse(
+        Long id,
+        String name,
+        String phone,
+        String email,
+        String address,
+        boolean active
+) {
+}

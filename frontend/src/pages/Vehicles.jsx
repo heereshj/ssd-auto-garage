@@ -1,10 +1,10 @@
-
 import { useEffect, useState } from "react";
 
 import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -20,7 +20,6 @@ import {
   TableRow,
   TextField,
   Typography,
-  Chip,
 } from "@mui/material";
 
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -38,6 +37,7 @@ import { getCustomers } from "../api/customerApi";
 const emptyForm = {
   vehicleNumber: "",
   model: "",
+  vehicleType: "",
   lastServiceDate: "",
   nextServiceDate: "",
   customerId: "",
@@ -144,6 +144,11 @@ export default function Vehicles() {
       return;
     }
 
+    if (!form.vehicleType) {
+      setError("Please select vehicle type.");
+      return;
+    }
+
     if (
       form.lastServiceDate &&
       form.nextServiceDate &&
@@ -156,10 +161,9 @@ export default function Vehicles() {
     }
 
     const vehicleData = {
-      vehicleNumber: form.vehicleNumber
-        .trim()
-        .toUpperCase(),
+      vehicleNumber: form.vehicleNumber.trim().toUpperCase(),
       model: form.model.trim(),
+      vehicleType: form.vehicleType,
       lastServiceDate: form.lastServiceDate || null,
       nextServiceDate: form.nextServiceDate || null,
       customer: {
@@ -244,6 +248,7 @@ export default function Vehicles() {
     [
       vehicle.vehicleNumber,
       vehicle.model,
+      vehicle.vehicleType,
       vehicle.customerName,
       vehicle.customer?.name,
     ]
@@ -259,6 +264,18 @@ export default function Vehicles() {
       vehicle.customer?.name ||
       "N/A"
     );
+  };
+
+  const getVehicleTypeLabel = (vehicleType) => {
+    if (vehicleType === "TWO_WHEELER") {
+      return "Two Wheeler";
+    }
+
+    if (vehicleType === "FOUR_WHEELER") {
+      return "Four Wheeler";
+    }
+
+    return "Not Set";
   };
 
   return (
@@ -317,7 +334,7 @@ export default function Vehicles() {
         <TextField
           fullWidth
           size="small"
-          placeholder="Search vehicle number, model or customer..."
+          placeholder="Search vehicle number, model, type or customer..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           slotProps={{
@@ -337,25 +354,46 @@ export default function Vehicles() {
 
             <TableHead>
               <TableRow>
-                <TableCell><b>Vehicle Number</b></TableCell>
-                <TableCell><b>Model</b></TableCell>
-                <TableCell><b>Customer</b></TableCell>
-                <TableCell><b>Last Service</b></TableCell>
-                <TableCell><b>Next Service</b></TableCell>
-                <TableCell align="right"><b>Action</b></TableCell>
+                <TableCell>
+                  <b>Vehicle Number</b>
+                </TableCell>
+
+                <TableCell>
+                  <b>Model</b>
+                </TableCell>
+
+                <TableCell>
+                  <b>Vehicle Type</b>
+                </TableCell>
+
+                <TableCell>
+                  <b>Customer</b>
+                </TableCell>
+
+                <TableCell>
+                  <b>Last Service</b>
+                </TableCell>
+
+                <TableCell>
+                  <b>Next Service</b>
+                </TableCell>
+
+                <TableCell align="right">
+                  <b>Action</b>
+                </TableCell>
               </TableRow>
             </TableHead>
 
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center">
+                  <TableCell colSpan={7} align="center">
                     Loading vehicles...
                   </TableCell>
                 </TableRow>
               ) : filteredVehicles.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center">
+                  <TableCell colSpan={7} align="center">
                     No vehicles found.
                   </TableCell>
                 </TableRow>
@@ -371,6 +409,17 @@ export default function Vehicles() {
 
                     <TableCell>
                       {vehicle.model}
+                    </TableCell>
+
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        label={getVehicleTypeLabel(vehicle.vehicleType)}
+                        color={
+                          vehicle.vehicleType ? "primary" : "default"
+                        }
+                        variant="outlined"
+                      />
                     </TableCell>
 
                     <TableCell>
@@ -423,6 +472,7 @@ export default function Vehicles() {
           ) : (
             <>
 
+              {/* Customer */}
               <TextField
                 select
                 fullWidth
@@ -443,6 +493,7 @@ export default function Vehicles() {
                 ))}
               </TextField>
 
+              {/* Vehicle Number */}
               <TextField
                 fullWidth
                 margin="normal"
@@ -454,6 +505,7 @@ export default function Vehicles() {
                 required
               />
 
+              {/* Vehicle Model */}
               <TextField
                 fullWidth
                 margin="normal"
@@ -465,6 +517,27 @@ export default function Vehicles() {
                 required
               />
 
+              {/* Vehicle Type */}
+              <TextField
+                select
+                fullWidth
+                margin="normal"
+                label="Vehicle Type"
+                name="vehicleType"
+                value={form.vehicleType}
+                onChange={handleChange}
+                required
+              >
+                <MenuItem value="TWO_WHEELER">
+                  Two Wheeler
+                </MenuItem>
+
+                <MenuItem value="FOUR_WHEELER">
+                  Four Wheeler
+                </MenuItem>
+              </TextField>
+
+              {/* Last Service Date */}
               <TextField
                 fullWidth
                 margin="normal"
@@ -478,6 +551,7 @@ export default function Vehicles() {
                 }}
               />
 
+              {/* Next Service Date */}
               <TextField
                 fullWidth
                 margin="normal"

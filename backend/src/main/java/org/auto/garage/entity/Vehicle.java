@@ -1,7 +1,9 @@
+
 package org.auto.garage.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -33,6 +35,11 @@ public class Vehicle {
     @Column(nullable = false, length = 100)
     private String model;
 
+    @NotNull(message = "Vehicle type is required")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 30)
+    private VehicleApplicability vehicleType;
+
     private LocalDate lastServiceDate;
 
     private LocalDate nextServiceDate;
@@ -44,7 +51,4 @@ public class Vehicle {
             foreignKey = @ForeignKey(name = "fk_vehicle_customer")
     )
     private Customer customer;
-    public Customer getCustomer() {
-        return customer;
-    }
 }

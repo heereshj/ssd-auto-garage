@@ -52,11 +52,10 @@ const Layout = () => {
         <p className="sidebar-section">MANAGEMENT</p>
 
         <div className="sidebar-nav">
-          <div className="sidebar-link disabled-link">
+          <NavLink to="/services" className={getLinkClass}>
             <span className="nav-icon">🔧</span>
             Services
-            <span className="coming-soon">Soon</span>
-          </div>
+          </NavLink>
 
           <div className="sidebar-link disabled-link">
             <span className="nav-icon">📅</span>

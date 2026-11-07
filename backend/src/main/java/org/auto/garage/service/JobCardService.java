@@ -108,6 +108,7 @@ public class JobCardService {
                 vehicle.getId(),
                 vehicle.getVehicleNumber(),
                 vehicle.getModel(),
+                vehicle.getVehicleType(),
                 vehicle.getLastServiceDate(),
                 vehicle.getNextServiceDate(),
                 customer.getId(),

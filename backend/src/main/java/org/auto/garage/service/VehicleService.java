@@ -73,6 +73,7 @@ public class VehicleService {
                 vehicle.getId(),
                 vehicle.getVehicleNumber(),
                 vehicle.getModel(),
+                vehicle.getVehicleType(),
                 vehicle.getLastServiceDate(),
                 vehicle.getNextServiceDate(),
                 vehicle.getCustomer().getId(),
