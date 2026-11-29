@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
   Alert,
@@ -28,6 +30,7 @@ import {
 import { getCustomers } from "../api/customerApi";
 import { getVehicles } from "../api/vehicleApi";
 import { getServices } from "../api/serviceCatalogueApi";
+import { getInvoices, generateInvoice } from "../api/invoiceApi";
 
 const emptyForm = {
   customerId: "",
@@ -44,6 +47,13 @@ const emptyForm = {
     },
   ],
 };
+
+const workflowStages = [
+  "OPEN",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "DELIVERED",
+];
 
 const getList = (response) => {
   if (Array.isArray(response)) return response;
@@ -64,6 +74,10 @@ const getErrorMessage = (err) =>
   "Something went wrong.";
 
 const JobCards = () => {
+  const navigate = useNavigate();
+
+  const [generatingInvoiceId, setGeneratingInvoiceId] = useState(null);
+
   const [jobCards, setJobCards] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
@@ -80,6 +94,9 @@ const JobCards = () => {
   const [viewLoading, setViewLoading] = useState(false);
 
   const [selectedJobCard, setSelectedJobCard] = useState(null);
+
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [jobCardToCancel, setJobCardToCancel] = useState(null);
 
   const [form, setForm] = useState(emptyForm);
 
@@ -107,7 +124,7 @@ const JobCards = () => {
       setServices(getList(serviceResponse));
     } catch (err) {
       console.error("Job card loading error:", err);
-      setError(getErrorMessage(err) || "Unable to load job cards.");
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -140,8 +157,7 @@ const JobCards = () => {
   // Calculate estimated total
   const estimatedTotal = form.serviceItems.reduce((total, item) => {
     const service = services.find(
-      (entry) =>
-        String(entry.id) === String(item.serviceCatalogueId)
+      (entry) => String(entry.id) === String(item.serviceCatalogueId)
     );
 
     return (
@@ -316,7 +332,7 @@ const JobCards = () => {
       await loadData();
     } catch (err) {
       console.error("Create job card error:", err);
-      setError(getErrorMessage(err) || "Unable to create job card.");
+      setError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -342,7 +358,7 @@ const JobCards = () => {
     }
   };
 
-  // Update Job Card status
+  // Update status and generate invoice on completion
   const handleStatusChange = async (id, status) => {
     try {
       setError("");
@@ -350,11 +366,108 @@ const JobCards = () => {
 
       await updateJobCardStatus(id, status);
 
-      setSuccess("Job card status updated successfully.");
+      let successMessage = "Job Card status updated successfully.";
+      let invoiceErrorMessage = "";
+
+      if (status === "COMPLETED") {
+        try {
+          const response = await getInvoices(1);
+
+          const invoiceList = getList(response);
+
+          const existingInvoice = invoiceList.find(
+            (invoice) => Number(invoice.jobCardId) === Number(id)
+          );
+
+          if (!existingInvoice) {
+            await generateInvoice(id, {});
+            successMessage =
+              "Job Card completed and invoice generated successfully.";
+          } else {
+            successMessage =
+              "Job Card completed. An invoice already exists.";
+          }
+        } catch (invoiceError) {
+          console.error("Invoice generation error:", invoiceError);
+
+          invoiceErrorMessage =
+            "Job Card was completed, but invoice generation failed: " +
+            getErrorMessage(invoiceError);
+        }
+      } else if (status === "CANCELLED") {
+        successMessage = "Job Card cancelled successfully.";
+      } else if (status === "IN_PROGRESS") {
+        successMessage = "Work started successfully.";
+      } else if (status === "DELIVERED") {
+        successMessage = "Vehicle marked as delivered successfully.";
+      }
+
       await loadData();
+
+      if (invoiceErrorMessage) {
+        setError(invoiceErrorMessage);
+      } else {
+        setSuccess(successMessage);
+      }
+
+      return true;
     } catch (err) {
       console.error("Update status error:", err);
       setError(getErrorMessage(err));
+      return false;
+    }
+  };
+
+  // Open cancellation confirmation
+  const handleOpenCancelDialog = (jobCard) => {
+    setJobCardToCancel(jobCard);
+    setCancelDialogOpen(true);
+  };
+
+  // Close cancellation confirmation
+  const handleCloseCancelDialog = () => {
+    setCancelDialogOpen(false);
+    setJobCardToCancel(null);
+  };
+
+  // Confirm cancellation
+  const handleConfirmCancel = async () => {
+    if (!jobCardToCancel) return;
+
+    const cancelled = await handleStatusChange(
+      jobCardToCancel.id,
+      "CANCELLED"
+    );
+
+    if (cancelled) {
+      handleCloseCancelDialog();
+    }
+  };
+
+  // Generate invoice for a completed Job Card
+  const handleGenerateInvoice = async (jobCardId) => {
+    try {
+      setError("");
+      setSuccess("");
+      setGeneratingInvoiceId(jobCardId);
+
+      const response = await getInvoices(1);
+      const invoiceList = getList(response);
+
+      const existingInvoice = invoiceList.find(
+        (invoice) => Number(invoice.jobCardId) === Number(jobCardId)
+      );
+
+      if (!existingInvoice) {
+        await generateInvoice(jobCardId, {});
+      }
+
+      navigate("/billing");
+    } catch (err) {
+      console.error("Generate invoice error:", err);
+      setError(getErrorMessage(err));
+    } finally {
+      setGeneratingInvoiceId(null);
     }
   };
 
@@ -382,6 +495,133 @@ const JobCards = () => {
 
   const getStatusLabel = (status) =>
     (status || "OPEN").replaceAll("_", " ");
+
+  // Render workflow for each Job Card
+  const renderWorkflow = (jobCard) => {
+    const status = jobCard.status || "OPEN";
+    const currentIndex = Math.max(workflowStages.indexOf(status), 0);
+
+    return (
+      <Box sx={{ minWidth: 260, maxWidth: 380 }}>
+        <Typography fontWeight="600" sx={{ mb: 1 }}>
+          Job Card Workflow
+        </Typography>
+
+        {status === "CANCELLED" ? (
+          <Typography color="error" fontWeight="700">
+            CANCELLED
+          </Typography>
+        ) : (
+          <>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 0.75,
+                mb: 1.5,
+              }}
+            >
+              {workflowStages.map((stage, index) => {
+                const isPast = index < currentIndex;
+                const isCurrent = index === currentIndex;
+
+                return (
+                  <Box
+                    key={stage}
+                    sx={{
+                      px: 1,
+                      py: 0.75,
+                      borderRadius: 1,
+                      backgroundColor: isCurrent
+                        ? "#e3f2fd"
+                        : isPast
+                          ? "#eeeeee"
+                          : "#fafafa",
+                      color: isCurrent
+                        ? "#1565c0"
+                        : isPast
+                          ? "#9e9e9e"
+                          : "#757575",
+                      border: "1px solid",
+                      borderColor: isCurrent
+                        ? "#90caf9"
+                        : "#e0e0e0",
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {stage.replace("_", " ")}
+                    {isPast ? " ✓" : ""}
+                    {isCurrent ? " •" : ""}
+                  </Box>
+                );
+              })}
+            </Box>
+
+            {status === "OPEN" && (
+              <Button
+                variant="contained"
+                size="small"
+                onClick={() =>
+                  handleStatusChange(jobCard.id, "IN_PROGRESS")
+                }
+              >
+                Start Work
+              </Button>
+            )}
+
+            {status === "IN_PROGRESS" && (
+              <Button
+                variant="contained"
+                color="success"
+                size="small"
+                onClick={() =>
+                  handleStatusChange(jobCard.id, "COMPLETED")
+                }
+              >
+                Mark Completed
+              </Button>
+            )}
+
+            {status === "COMPLETED" && (
+              <Button
+                variant="contained"
+                color="success"
+                size="small"
+                onClick={() =>
+                  handleStatusChange(jobCard.id, "DELIVERED")
+                }
+              >
+                Mark Delivered
+              </Button>
+            )}
+
+            {status === "DELIVERED" && (
+              <Typography
+                variant="body2"
+                color="success.main"
+                fontWeight="700"
+              >
+                Vehicle Delivered ✓
+              </Typography>
+            )}
+
+            {(status === "OPEN" || status === "IN_PROGRESS") && (
+              <Button
+                variant="outlined"
+                color="error"
+                size="small"
+                sx={{ ml: 1 }}
+                onClick={() => handleOpenCancelDialog(jobCard)}
+              >
+                Cancel Job Card
+              </Button>
+            )}
+          </>
+        )}
+      </Box>
+    );
+  };
 
   return (
     <Box sx={{ p: 3 }}>
@@ -514,25 +754,7 @@ const JobCards = () => {
                   )}
                 </Box>
 
-                <Box sx={{ minWidth: 170 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Status</InputLabel>
-
-                    <Select
-                      value={jobCard.status || "OPEN"}
-                      label="Status"
-                      onChange={(event) =>
-                        handleStatusChange(jobCard.id, event.target.value)
-                      }
-                    >
-                      <MenuItem value="OPEN">OPEN</MenuItem>
-                      <MenuItem value="IN_PROGRESS">IN PROGRESS</MenuItem>
-                      <MenuItem value="COMPLETED">COMPLETED</MenuItem>
-                      <MenuItem value="DELIVERED">DELIVERED</MenuItem>
-                      <MenuItem value="CANCELLED">CANCELLED</MenuItem>
-                    </Select>
-                  </FormControl>
-                </Box>
+                {renderWorkflow(jobCard)}
               </Box>
 
               {/* SERVICE SUMMARY */}
@@ -602,6 +824,21 @@ const JobCards = () => {
                 </Typography>
 
                 <Box sx={{ display: "flex", gap: 1 }}>
+                  {(jobCard.status === "COMPLETED" ||
+                    jobCard.status === "DELIVERED") && (
+                    <Button
+                      variant="contained"
+                      color="success"
+                      size="small"
+                      disabled={generatingInvoiceId === jobCard.id}
+                      onClick={() => handleGenerateInvoice(jobCard.id)}
+                    >
+                      {generatingInvoiceId === jobCard.id
+                        ? "Processing..."
+                        : "Generate Invoice"}
+                    </Button>
+                  )}
+
                   <Button
                     variant="outlined"
                     size="small"
@@ -916,6 +1153,41 @@ const JobCards = () => {
         </Box>
       </Dialog>
 
+      {/* CANCEL JOB CARD CONFIRMATION */}
+      <Dialog
+        open={cancelDialogOpen}
+        onClose={handleCloseCancelDialog}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Cancel Job Card?</DialogTitle>
+
+        <DialogContent>
+          <Typography>
+            Are you sure you want to cancel Job Card{" "}
+            <strong>{jobCardToCancel?.jobCardNumber}</strong>?
+          </Typography>
+
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            This action cannot be reversed through the normal workflow.
+          </Alert>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleCloseCancelDialog}>
+            Keep Job Card
+          </Button>
+
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleConfirmCancel}
+          >
+            Confirm Cancellation
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* VIEW JOB CARD DETAILS DIALOG */}
       <Dialog
         open={viewDialogOpen}
@@ -923,9 +1195,7 @@ const JobCards = () => {
         fullWidth
         maxWidth="md"
       >
-        <DialogTitle>
-          Job Card Details
-        </DialogTitle>
+        <DialogTitle>Job Card Details</DialogTitle>
 
         <DialogContent dividers>
           {viewLoading ? (
