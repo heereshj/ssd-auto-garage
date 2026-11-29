@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import {
   Alert,
   Box,
@@ -7,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   InputLabel,
   MenuItem,
@@ -17,6 +19,7 @@ import {
 
 import {
   getJobCards,
+  getJobCardById,
   createJobCard,
   updateJobCardStatus,
   deleteJobCard,
@@ -24,11 +27,47 @@ import {
 
 import { getCustomers } from "../api/customerApi";
 import { getVehicles } from "../api/vehicleApi";
+import { getServices } from "../api/serviceCatalogueApi";
+
+const emptyForm = {
+  customerId: "",
+  vehicleId: "",
+  serviceDate: "",
+  expectedDeliveryDate: "",
+  odometerReading: "",
+  complaint: "",
+  mechanicNotes: "",
+  serviceItems: [
+    {
+      serviceCatalogueId: "",
+      quantity: 1,
+    },
+  ],
+};
+
+const getList = (response) => {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  return [];
+};
+
+const formatCurrency = (amount) =>
+  Number(amount || 0).toLocaleString("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 2,
+  });
+
+const getErrorMessage = (err) =>
+  err?.response?.data?.message ||
+  err?.response?.data?.error ||
+  "Something went wrong.";
 
 const JobCards = () => {
   const [jobCards, setJobCards] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [services, setServices] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,57 +76,38 @@ const JobCards = () => {
   const [success, setSuccess] = useState("");
 
   const [openDialog, setOpenDialog] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [viewLoading, setViewLoading] = useState(false);
 
-  const [form, setForm] = useState({
-    customerId: "",
-    vehicleId: "",
-    serviceDate: "",
-    expectedDeliveryDate: "",
-    odometerReading: "",
-    complaint: "",
-    mechanicNotes: "",
-    serviceType: "GENERAL_SERVICE",
-  });
+  const [selectedJobCard, setSelectedJobCard] = useState(null);
 
+  const [form, setForm] = useState(emptyForm);
+
+  // Load all required data
   const loadData = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const [jobCardResponse, customerResponse, vehicleResponse] =
-        await Promise.all([
-          getJobCards(),
-          getCustomers(),
-          getVehicles(),
-        ]);
+      const [
+        jobCardResponse,
+        customerResponse,
+        vehicleResponse,
+        serviceResponse,
+      ] = await Promise.all([
+        getJobCards(),
+        getCustomers(),
+        getVehicles(),
+        getServices(),
+      ]);
 
-      const jobCardList = Array.isArray(jobCardResponse)
-        ? jobCardResponse
-        : Array.isArray(jobCardResponse?.data)
-          ? jobCardResponse.data
-          : [];
-
-      const customerList = Array.isArray(customerResponse)
-        ? customerResponse
-        : Array.isArray(customerResponse?.data)
-          ? customerResponse.data
-          : [];
-
-      const vehicleList = Array.isArray(vehicleResponse)
-        ? vehicleResponse
-        : Array.isArray(vehicleResponse?.data)
-          ? vehicleResponse.data
-          : [];
-
-      setJobCards(jobCardList);
-      setCustomers(customerList);
-      setVehicles(vehicleList);
+      setJobCards(getList(jobCardResponse));
+      setCustomers(getList(customerResponse));
+      setVehicles(getList(vehicleResponse));
+      setServices(getList(serviceResponse));
     } catch (err) {
       console.error("Job card loading error:", err);
-      setError(
-        err?.response?.data?.message ||
-          "Unable to load job cards."
-      );
+      setError(getErrorMessage(err) || "Unable to load job cards.");
     } finally {
       setLoading(false);
     }
@@ -97,6 +117,82 @@ const JobCards = () => {
     loadData();
   }, []);
 
+  // Selected vehicle
+  const selectedVehicle = vehicles.find(
+    (vehicle) => String(vehicle.id) === String(form.vehicleId)
+  );
+
+  // Vehicles belonging to selected customer
+  const customerVehicles = vehicles.filter(
+    (vehicle) => String(vehicle.customerId) === String(form.customerId)
+  );
+
+  // Services applicable to selected vehicle
+  const applicableServices = services.filter((service) => {
+    if (!service.active || !selectedVehicle) return false;
+
+    return (
+      service.vehicleType === "BOTH" ||
+      service.vehicleType === selectedVehicle.vehicleType
+    );
+  });
+
+  // Calculate estimated total
+  const estimatedTotal = form.serviceItems.reduce((total, item) => {
+    const service = services.find(
+      (entry) =>
+        String(entry.id) === String(item.serviceCatalogueId)
+    );
+
+    return (
+      total +
+      (service ? Number(service.price) * Number(item.quantity || 0) : 0)
+    );
+  }, 0);
+
+  // Reset creation form
+  const resetForm = () => {
+    setForm({
+      ...emptyForm,
+      serviceItems: [{ serviceCatalogueId: "", quantity: 1 }],
+    });
+  };
+
+  // Open create dialog
+  const handleOpenDialog = () => {
+    setError("");
+    setSuccess("");
+    resetForm();
+    setOpenDialog(true);
+  };
+
+  // Close create dialog
+  const handleCloseDialog = () => {
+    if (!saving) {
+      setOpenDialog(false);
+    }
+  };
+
+  // Customer selection
+  const handleCustomerChange = (event) => {
+    setForm((prev) => ({
+      ...prev,
+      customerId: event.target.value,
+      vehicleId: "",
+      serviceItems: [{ serviceCatalogueId: "", quantity: 1 }],
+    }));
+  };
+
+  // Vehicle selection
+  const handleVehicleChange = (event) => {
+    setForm((prev) => ({
+      ...prev,
+      vehicleId: event.target.value,
+      serviceItems: [{ serviceCatalogueId: "", quantity: 1 }],
+    }));
+  };
+
+  // General form fields
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -106,32 +202,43 @@ const JobCards = () => {
     }));
   };
 
-  const resetForm = () => {
-    setForm({
-      customerId: "",
-      vehicleId: "",
-      serviceDate: "",
-      expectedDeliveryDate: "",
-      odometerReading: "",
-      complaint: "",
-      mechanicNotes: "",
-      serviceType: "GENERAL_SERVICE",
-    });
+  // Service item changes
+  const handleServiceChange = (index, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      serviceItems: prev.serviceItems.map((item, itemIndex) =>
+        itemIndex === index
+          ? { ...item, [field]: value }
+          : item
+      ),
+    }));
   };
 
-  const handleOpenDialog = () => {
-    setError("");
-    setSuccess("");
-    resetForm();
-    setOpenDialog(true);
+  // Add another service
+  const addServiceItem = () => {
+    setForm((prev) => ({
+      ...prev,
+      serviceItems: [
+        ...prev.serviceItems,
+        {
+          serviceCatalogueId: "",
+          quantity: 1,
+        },
+      ],
+    }));
   };
 
-  const handleCloseDialog = () => {
-    if (!saving) {
-      setOpenDialog(false);
-    }
+  // Remove service
+  const removeServiceItem = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      serviceItems: prev.serviceItems.filter(
+        (_, itemIndex) => itemIndex !== index
+      ),
+    }));
   };
 
+  // Create Job Card
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -148,8 +255,36 @@ const JobCards = () => {
       return;
     }
 
-    if (!form.serviceType) {
-      setError("Please select a service type.");
+    if (!selectedVehicle) {
+      setError("Selected vehicle could not be found.");
+      return;
+    }
+
+    if (form.serviceItems.length === 0) {
+      setError("Please add at least one service.");
+      return;
+    }
+
+    const invalidItems = form.serviceItems.some(
+      (item) =>
+        !item.serviceCatalogueId ||
+        !Number.isInteger(Number(item.quantity)) ||
+        Number(item.quantity) <= 0
+    );
+
+    if (invalidItems) {
+      setError(
+        "Please select a service and enter a valid quantity for every item."
+      );
+      return;
+    }
+
+    if (
+      form.expectedDeliveryDate &&
+      form.serviceDate &&
+      form.expectedDeliveryDate < form.serviceDate
+    ) {
+      setError("Expected delivery date cannot be before service date.");
       return;
     }
 
@@ -157,44 +292,57 @@ const JobCards = () => {
       setSaving(true);
 
       const payload = {
-        customer: {
-          id: Number(form.customerId),
-        },
-        vehicle: {
-          id: Number(form.vehicleId),
-        },
+        customerId: Number(form.customerId),
+        vehicleId: Number(form.vehicleId),
         serviceDate: form.serviceDate || null,
-        expectedDeliveryDate:
-          form.expectedDeliveryDate || null,
+        expectedDeliveryDate: form.expectedDeliveryDate || null,
         odometerReading: form.odometerReading
           ? Number(form.odometerReading)
           : null,
         complaint: form.complaint.trim() || null,
         mechanicNotes: form.mechanicNotes.trim() || null,
-        serviceType: form.serviceType,
+        serviceItems: form.serviceItems.map((item) => ({
+          serviceCatalogueId: Number(item.serviceCatalogueId),
+          quantity: Number(item.quantity),
+        })),
       };
 
       await createJobCard(payload);
 
       setSuccess("Job card created successfully.");
-
       setOpenDialog(false);
-
       resetForm();
 
       await loadData();
     } catch (err) {
       console.error("Create job card error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-          "Unable to create job card."
-      );
+      setError(getErrorMessage(err) || "Unable to create job card.");
     } finally {
       setSaving(false);
     }
   };
 
+  // View full Job Card details
+  const handleViewJobCard = async (id) => {
+    try {
+      setError("");
+      setSelectedJobCard(null);
+      setViewLoading(true);
+      setViewDialogOpen(true);
+
+      const response = await getJobCardById(id);
+
+      setSelectedJobCard(response?.data || response);
+    } catch (err) {
+      console.error("View job card error:", err);
+      setError(getErrorMessage(err));
+      setViewDialogOpen(false);
+    } finally {
+      setViewLoading(false);
+    }
+  };
+
+  // Update Job Card status
   const handleStatusChange = async (id, status) => {
     try {
       setError("");
@@ -203,26 +351,20 @@ const JobCards = () => {
       await updateJobCardStatus(id, status);
 
       setSuccess("Job card status updated successfully.");
-
       await loadData();
     } catch (err) {
       console.error("Update status error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-          "Unable to update job card status."
-      );
+      setError(getErrorMessage(err));
     }
   };
 
+  // Delete Job Card
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this job card?"
     );
 
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     try {
       setError("");
@@ -231,45 +373,26 @@ const JobCards = () => {
       await deleteJobCard(id);
 
       setSuccess("Job card deleted successfully.");
-
       await loadData();
     } catch (err) {
       console.error("Delete job card error:", err);
-
-      setError(
-        err?.response?.data?.message ||
-          "Unable to delete job card."
-      );
+      setError(getErrorMessage(err));
     }
   };
 
-  const getCustomerName = (jobCard) => {
-    return jobCard?.customer?.name || "Unknown Customer";
-  };
-
-  const getVehicleNumber = (jobCard) => {
-    return (
-      jobCard?.vehicle?.vehicleNumber ||
-      "Unknown Vehicle"
-    );
-  };
-
-  const getStatusLabel = (status) => {
-    if (!status) {
-      return "OPEN";
-    }
-
-    return status.replaceAll("_", " ");
-  };
+  const getStatusLabel = (status) =>
+    (status || "OPEN").replaceAll("_", " ");
 
   return (
     <Box sx={{ p: 3 }}>
+      {/* PAGE HEADER */}
       <Box
         sx={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           mb: 3,
+          gap: 2,
         }}
       >
         <Box>
@@ -295,12 +418,13 @@ const JobCards = () => {
         </Button>
       </Box>
 
-      {customers.length === 0 || vehicles.length === 0 ? (
+      {/* ALERTS */}
+      {(customers.length === 0 || vehicles.length === 0) && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          Please create at least one customer and one vehicle
-          before creating a job card.
+          Please create at least one customer and one vehicle before
+          creating a job card.
         </Alert>
-      ) : null}
+      )}
 
       {error && (
         <Alert
@@ -322,6 +446,7 @@ const JobCards = () => {
         </Alert>
       )}
 
+      {/* JOB CARD LIST */}
       {loading ? (
         <Typography>Loading job cards...</Typography>
       ) : jobCards.length === 0 ? (
@@ -346,13 +471,7 @@ const JobCards = () => {
           </Typography>
         </Box>
       ) : (
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
-        >
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {jobCards.map((jobCard) => (
             <Box
               key={jobCard.id}
@@ -369,37 +488,27 @@ const JobCards = () => {
                   justifyContent: "space-between",
                   alignItems: "flex-start",
                   gap: 2,
+                  flexWrap: "wrap",
                 }}
               >
-                <Box>
-                  <Typography
-                    variant="h6"
-                    fontWeight="600"
-                  >
+                <Box sx={{ flex: 1, minWidth: 220 }}>
+                  <Typography variant="h6" fontWeight="600">
                     {jobCard.jobCardNumber}
                   </Typography>
 
                   <Typography sx={{ mt: 0.5 }}>
-                    Customer: {getCustomerName(jobCard)}
+                    Customer: {jobCard.customer?.name || "Unknown Customer"}
                   </Typography>
 
                   <Typography color="text.secondary">
-                    Vehicle: {getVehicleNumber(jobCard)}
-                  </Typography>
-
-                  <Typography color="text.secondary">
-                    Service:{" "}
-                    {jobCard.serviceType?.replaceAll(
-                      "_",
-                      " "
-                    )}
+                    Vehicle:{" "}
+                    {jobCard.vehicle?.vehicleNumber || "Unknown Vehicle"}
+                    {" - "}
+                    {jobCard.vehicle?.model || ""}
                   </Typography>
 
                   {jobCard.complaint && (
-                    <Typography
-                      color="text.secondary"
-                      sx={{ mt: 1 }}
-                    >
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>
                       Complaint: {jobCard.complaint}
                     </Typography>
                   )}
@@ -413,36 +522,69 @@ const JobCards = () => {
                       value={jobCard.status || "OPEN"}
                       label="Status"
                       onChange={(event) =>
-                        handleStatusChange(
-                          jobCard.id,
-                          event.target.value
-                        )
+                        handleStatusChange(jobCard.id, event.target.value)
                       }
                     >
-                      <MenuItem value="OPEN">
-                        OPEN
-                      </MenuItem>
-
-                      <MenuItem value="IN_PROGRESS">
-                        IN PROGRESS
-                      </MenuItem>
-
-                      <MenuItem value="COMPLETED">
-                        COMPLETED
-                      </MenuItem>
-
-                      <MenuItem value="DELIVERED">
-                        DELIVERED
-                      </MenuItem>
-
-                      <MenuItem value="CANCELLED">
-                        CANCELLED
-                      </MenuItem>
+                      <MenuItem value="OPEN">OPEN</MenuItem>
+                      <MenuItem value="IN_PROGRESS">IN PROGRESS</MenuItem>
+                      <MenuItem value="COMPLETED">COMPLETED</MenuItem>
+                      <MenuItem value="DELIVERED">DELIVERED</MenuItem>
+                      <MenuItem value="CANCELLED">CANCELLED</MenuItem>
                     </Select>
                   </FormControl>
                 </Box>
               </Box>
 
+              {/* SERVICE SUMMARY */}
+              {jobCard.serviceItems?.length > 0 && (
+                <Box sx={{ mt: 2 }}>
+                  <Divider sx={{ mb: 1.5 }} />
+
+                  <Typography fontWeight="600" sx={{ mb: 1 }}>
+                    Services
+                  </Typography>
+
+                  {jobCard.serviceItems.map((item) => (
+                    <Box
+                      key={item.id}
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 2,
+                        mb: 0.75,
+                      }}
+                    >
+                      <Typography variant="body2">
+                        {item.serviceName} × {item.quantity}
+                      </Typography>
+
+                      <Typography variant="body2" fontWeight="500">
+                        {formatCurrency(item.lineTotal)}
+                      </Typography>
+                    </Box>
+                  ))}
+
+                  <Divider sx={{ my: 1.5 }} />
+
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Typography variant="body2" fontWeight="600">
+                      Total Estimate
+                    </Typography>
+
+                    <Typography fontWeight="700">
+                      {formatCurrency(jobCard.totalAmount)}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+
+              {/* CARD ACTIONS */}
               <Box
                 sx={{
                   display: "flex",
@@ -451,60 +593,62 @@ const JobCards = () => {
                   mt: 2,
                   pt: 2,
                   borderTop: "1px solid #eeeeee",
+                  gap: 2,
+                  flexWrap: "wrap",
                 }}
               >
                 <Typography variant="body2">
-                  Status:{" "}
-                  <strong>
-                    {getStatusLabel(jobCard.status)}
-                  </strong>
+                  Status: <strong>{getStatusLabel(jobCard.status)}</strong>
                 </Typography>
 
-                <Button
-                  color="error"
-                  size="small"
-                  onClick={() =>
-                    handleDelete(jobCard.id)
-                  }
-                >
-                  Delete
-                </Button>
+                <Box sx={{ display: "flex", gap: 1 }}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => handleViewJobCard(jobCard.id)}
+                  >
+                    View Details
+                  </Button>
+
+                  <Button
+                    color="error"
+                    size="small"
+                    onClick={() => handleDelete(jobCard.id)}
+                  >
+                    Delete
+                  </Button>
+                </Box>
               </Box>
             </Box>
           ))}
         </Box>
       )}
 
+      {/* CREATE JOB CARD DIALOG */}
       <Dialog
         open={openDialog}
         onClose={handleCloseDialog}
         fullWidth
-        maxWidth="sm"
+        maxWidth="md"
       >
-        <DialogTitle>
-          Create New Job Card
-        </DialogTitle>
+        <DialogTitle>Create New Job Card</DialogTitle>
 
         <Box component="form" onSubmit={handleSubmit}>
           <DialogContent>
-            <FormControl
-              fullWidth
-              margin="normal"
-              required
-            >
+            <Typography fontWeight="600" sx={{ mb: 1 }}>
+              Customer and Vehicle
+            </Typography>
+
+            <FormControl fullWidth margin="normal" required>
               <InputLabel>Customer</InputLabel>
 
               <Select
-                name="customerId"
                 value={form.customerId}
                 label="Customer"
-                onChange={handleChange}
+                onChange={handleCustomerChange}
               >
                 {customers.map((customer) => (
-                  <MenuItem
-                    key={customer.id}
-                    value={customer.id}
-                  >
+                  <MenuItem key={customer.id} value={String(customer.id)}>
                     {customer.name} - {customer.phone}
                   </MenuItem>
                 ))}
@@ -515,65 +659,186 @@ const JobCards = () => {
               fullWidth
               margin="normal"
               required
+              disabled={!form.customerId}
             >
               <InputLabel>Vehicle</InputLabel>
 
               <Select
-                name="vehicleId"
                 value={form.vehicleId}
                 label="Vehicle"
-                onChange={handleChange}
+                onChange={handleVehicleChange}
               >
-                {vehicles.map((vehicle) => (
-                  <MenuItem
-                    key={vehicle.id}
-                    value={vehicle.id}
-                  >
-                    {vehicle.vehicleNumber} -{" "}
-                    {vehicle.model}
+                {customerVehicles.map((vehicle) => (
+                  <MenuItem key={vehicle.id} value={String(vehicle.id)}>
+                    {vehicle.vehicleNumber} - {vehicle.model}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
 
-            <FormControl
-              fullWidth
-              margin="normal"
-              required
-            >
-              <InputLabel>Service Type</InputLabel>
+            {form.customerId && customerVehicles.length === 0 && (
+              <Alert severity="warning" sx={{ mt: 1 }}>
+                No vehicles are registered for this customer.
+              </Alert>
+            )}
 
-              <Select
-                name="serviceType"
-                value={form.serviceType}
-                label="Service Type"
-                onChange={handleChange}
-              >
-                <MenuItem value="GENERAL_SERVICE">
-                  General Service
-                </MenuItem>
+            {selectedVehicle && (
+              <Alert severity="info" sx={{ mt: 1 }}>
+                Vehicle type detected:{" "}
+                <strong>
+                  {selectedVehicle.vehicleType.replaceAll("_", " ")}
+                </strong>
+              </Alert>
+            )}
 
-                <MenuItem value="OIL_CHANGE">
-                  Oil Change
-                </MenuItem>
+            <Divider sx={{ my: 2 }} />
 
-                <MenuItem value="REPAIR">
-                  Repair
-                </MenuItem>
+            <Typography fontWeight="600" sx={{ mb: 1 }}>
+              Service Selection
+            </Typography>
 
-                <MenuItem value="WASHING">
-                  Washing
-                </MenuItem>
+            {!selectedVehicle ? (
+              <Alert severity="info">
+                Select a customer and vehicle to view applicable services.
+              </Alert>
+            ) : applicableServices.length === 0 ? (
+              <Alert severity="warning">
+                No active services are available for this vehicle type.
+                Please add services in the Service Catalogue.
+              </Alert>
+            ) : (
+              <>
+                {form.serviceItems.map((item, index) => {
+                  const selectedService = services.find(
+                    (service) =>
+                      String(service.id) === String(item.serviceCatalogueId)
+                  );
 
-                <MenuItem value="INSPECTION">
-                  Inspection
-                </MenuItem>
+                  const lineTotal = selectedService
+                    ? Number(selectedService.price) *
+                      Number(item.quantity || 0)
+                    : 0;
 
-                <MenuItem value="OTHER">
-                  Other
-                </MenuItem>
-              </Select>
-            </FormControl>
+                  return (
+                    <Box
+                      key={index}
+                      sx={{
+                        display: "flex",
+                        gap: 1.5,
+                        alignItems: "center",
+                        mb: 2,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <FormControl
+                        sx={{ flex: 2, minWidth: 200 }}
+                        required
+                      >
+                        <InputLabel>Service</InputLabel>
+
+                        <Select
+                          value={item.serviceCatalogueId}
+                          label="Service"
+                          onChange={(event) =>
+                            handleServiceChange(
+                              index,
+                              "serviceCatalogueId",
+                              event.target.value
+                            )
+                          }
+                        >
+                          {applicableServices.map((service) => (
+                            <MenuItem
+                              key={service.id}
+                              value={String(service.id)}
+                            >
+                              {service.serviceName} -{" "}
+                              {formatCurrency(service.price)}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+
+                      <TextField
+                        label="Quantity"
+                        type="number"
+                        value={item.quantity}
+                        onChange={(event) =>
+                          handleServiceChange(
+                            index,
+                            "quantity",
+                            event.target.value
+                          )
+                        }
+                        inputProps={{ min: 1, step: 1 }}
+                        sx={{ width: 110 }}
+                        required
+                      />
+
+                      <Box sx={{ minWidth: 110 }}>
+                        <Typography variant="caption" color="text.secondary">
+                          Line Total
+                        </Typography>
+
+                        <Typography fontWeight="600">
+                          {formatCurrency(lineTotal)}
+                        </Typography>
+                      </Box>
+
+                      <Button
+                        color="error"
+                        disabled={form.serviceItems.length === 1}
+                        onClick={() => removeServiceItem(index)}
+                      >
+                        Remove
+                      </Button>
+                    </Box>
+                  );
+                })}
+
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={addServiceItem}
+                >
+                  + Add Another Service
+                </Button>
+
+                <Box
+                  sx={{
+                    mt: 2,
+                    p: 2,
+                    backgroundColor: "action.hover",
+                    borderRadius: 2,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <Typography fontWeight="600">
+                    Estimated Total
+                  </Typography>
+
+                  <Typography variant="h6" fontWeight="700">
+                    {formatCurrency(estimatedTotal)}
+                  </Typography>
+                </Box>
+
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mt: 1 }}
+                >
+                  Final total is recalculated and validated by the backend.
+                </Typography>
+              </>
+            )}
+
+            <Divider sx={{ my: 2 }} />
+
+            <Typography fontWeight="600" sx={{ mb: 1 }}>
+              Service Details
+            </Typography>
 
             <TextField
               fullWidth
@@ -583,9 +848,7 @@ const JobCards = () => {
               name="serviceDate"
               value={form.serviceDate}
               onChange={handleChange}
-              InputLabelProps={{
-                shrink: true,
-              }}
+              InputLabelProps={{ shrink: true }}
             />
 
             <TextField
@@ -596,9 +859,7 @@ const JobCards = () => {
               name="expectedDeliveryDate"
               value={form.expectedDeliveryDate}
               onChange={handleChange}
-              InputLabelProps={{
-                shrink: true,
-              }}
+              InputLabelProps={{ shrink: true }}
             />
 
             <TextField
@@ -609,6 +870,7 @@ const JobCards = () => {
               name="odometerReading"
               value={form.odometerReading}
               onChange={handleChange}
+              inputProps={{ min: 0 }}
             />
 
             <TextField
@@ -635,22 +897,193 @@ const JobCards = () => {
           </DialogContent>
 
           <DialogActions sx={{ p: 2 }}>
-            <Button
-              onClick={handleCloseDialog}
-              disabled={saving}
-            >
+            <Button onClick={handleCloseDialog} disabled={saving}>
               Cancel
             </Button>
 
             <Button
               type="submit"
               variant="contained"
-              disabled={saving}
+              disabled={
+                saving ||
+                !selectedVehicle ||
+                applicableServices.length === 0
+              }
             >
               {saving ? "Creating..." : "Create Job Card"}
             </Button>
           </DialogActions>
         </Box>
+      </Dialog>
+
+      {/* VIEW JOB CARD DETAILS DIALOG */}
+      <Dialog
+        open={viewDialogOpen}
+        onClose={() => setViewDialogOpen(false)}
+        fullWidth
+        maxWidth="md"
+      >
+        <DialogTitle>
+          Job Card Details
+        </DialogTitle>
+
+        <DialogContent dividers>
+          {viewLoading ? (
+            <Typography>Loading job card details...</Typography>
+          ) : selectedJobCard ? (
+            <>
+              {/* JOB CARD HEADER */}
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="h6" fontWeight="700">
+                  {selectedJobCard.jobCardNumber}
+                </Typography>
+
+                <Typography color="text.secondary">
+                  Status: {getStatusLabel(selectedJobCard.status)}
+                </Typography>
+              </Box>
+
+              <Divider sx={{ mb: 2 }} />
+
+              {/* CUSTOMER DETAILS */}
+              <Typography fontWeight="700" sx={{ mb: 1 }}>
+                Customer Details
+              </Typography>
+
+              <Typography>
+                Name: {selectedJobCard.customer?.name || "—"}
+              </Typography>
+
+              <Typography>
+                Phone: {selectedJobCard.customer?.phone || "—"}
+              </Typography>
+
+              <Typography>
+                Email: {selectedJobCard.customer?.email || "—"}
+              </Typography>
+
+              <Typography>
+                Address: {selectedJobCard.customer?.address || "—"}
+              </Typography>
+
+              <Divider sx={{ my: 2 }} />
+
+              {/* VEHICLE DETAILS */}
+              <Typography fontWeight="700" sx={{ mb: 1 }}>
+                Vehicle Details
+              </Typography>
+
+              <Typography>
+                Registration:{" "}
+                {selectedJobCard.vehicle?.vehicleNumber || "—"}
+              </Typography>
+
+              <Typography>
+                Model: {selectedJobCard.vehicle?.model || "—"}
+              </Typography>
+
+              <Typography>
+                Vehicle Type: {selectedJobCard.vehicle?.vehicleType || "—"}
+              </Typography>
+
+              <Typography>
+                Odometer: {selectedJobCard.odometerReading ?? "—"}
+              </Typography>
+
+              <Divider sx={{ my: 2 }} />
+
+              {/* SERVICE INFORMATION */}
+              <Typography fontWeight="700" sx={{ mb: 1 }}>
+                Service Information
+              </Typography>
+
+              <Typography>
+                Service Date: {selectedJobCard.serviceDate || "—"}
+              </Typography>
+
+              <Typography>
+                Expected Delivery:{" "}
+                {selectedJobCard.expectedDeliveryDate || "—"}
+              </Typography>
+
+              <Typography sx={{ mt: 1 }}>
+                Complaint: {selectedJobCard.complaint || "—"}
+              </Typography>
+
+              <Typography sx={{ mt: 1 }}>
+                Mechanic Notes: {selectedJobCard.mechanicNotes || "—"}
+              </Typography>
+
+              <Divider sx={{ my: 2 }} />
+
+              {/* SERVICE ITEMS */}
+              <Typography fontWeight="700" sx={{ mb: 1 }}>
+                Services
+              </Typography>
+
+              {selectedJobCard.serviceItems?.length > 0 ? (
+                selectedJobCard.serviceItems.map((item) => (
+                  <Box
+                    key={item.id}
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 2,
+                      py: 1,
+                      borderBottom: "1px solid #eeeeee",
+                    }}
+                  >
+                    <Box>
+                      <Typography fontWeight="500">
+                        {item.serviceName}
+                      </Typography>
+
+                      <Typography variant="body2" color="text.secondary">
+                        {formatCurrency(item.unitPrice)} × {item.quantity}
+                      </Typography>
+                    </Box>
+
+                    <Typography fontWeight="600">
+                      {formatCurrency(item.lineTotal)}
+                    </Typography>
+                  </Box>
+                ))
+              ) : (
+                <Typography color="text.secondary">
+                  No services found.
+                </Typography>
+              )}
+
+              {/* TOTAL */}
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  mt: 2,
+                  p: 2,
+                  borderRadius: 1,
+                  backgroundColor: "action.hover",
+                }}
+              >
+                <Typography fontWeight="700">
+                  Total Amount
+                </Typography>
+
+                <Typography variant="h6" fontWeight="700">
+                  {formatCurrency(selectedJobCard.totalAmount)}
+                </Typography>
+              </Box>
+            </>
+          ) : (
+            <Typography>No Job Card details available.</Typography>
+          )}
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={() => setViewDialogOpen(false)}>
+            Close
+          </Button>
+        </DialogActions>
       </Dialog>
     </Box>
   );

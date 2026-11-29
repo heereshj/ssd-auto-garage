@@ -2,6 +2,8 @@ package org.auto.garage.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import java.time.LocalDate;
 
@@ -45,4 +47,11 @@ public class JobCard {
 
     @Enumerated(EnumType.STRING)
     private JobCardStatus status;
+
+    @OneToMany(
+            mappedBy = "jobCard",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<JobCardServiceItem> serviceItems = new ArrayList<>();
 }
