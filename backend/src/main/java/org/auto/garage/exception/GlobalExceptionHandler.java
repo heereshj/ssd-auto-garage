@@ -1,4 +1,3 @@
-
 package org.auto.garage.exception;
 
 import org.auto.garage.common.ApiResponse;
@@ -10,7 +9,8 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -29,6 +29,15 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.failure(exception.getMessage()));
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatus(
+            ResponseStatusException exception) {
+
+        return ResponseEntity
+                .status(exception.getStatusCode())
+                .body(ApiResponse.failure(exception.getReason()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(
             MethodArgumentNotValidException exception) {
@@ -44,6 +53,15 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.success("Validation failed", errors));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBadRequest(
+            IllegalArgumentException exception) {
+
+        return ResponseEntity
+                .badRequest()
+                .body(ApiResponse.failure(exception.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGenericException(
             Exception exception) {
@@ -52,17 +70,6 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.failure(
-                        "An unexpected error occurred"
-                ));
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBadRequest(
-            IllegalArgumentException exception) {
-
-        return ResponseEntity
-                .badRequest()
-                .body(ApiResponse.failure(exception.getMessage()));
+                .body(ApiResponse.failure("An unexpected error occurred"));
     }
 }

@@ -9,6 +9,7 @@ import Customers from "../pages/Customers";
 import Vehicles from "../pages/Vehicles";
 import JobCards from "../pages/JobCards";
 import Services from "../pages/Services";
+import Billing from "../pages/Billing";
 import Layout from "../components/Layout";
 
 const AppRoutes = () => {
@@ -22,6 +23,7 @@ const AppRoutes = () => {
           <Route path="vehicles" element={<Vehicles />} />
           <Route path="job-cards" element={<JobCards />} />
           <Route path="services" element={<Services />} />
+          <Route path="billing" element={<Billing />} />
         </Route>
       </Routes>
     </BrowserRouter>

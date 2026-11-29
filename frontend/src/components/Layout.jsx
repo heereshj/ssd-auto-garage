@@ -1,4 +1,3 @@
-
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -63,11 +62,10 @@ const Layout = () => {
             <span className="coming-soon">Soon</span>
           </div>
 
-          <div className="sidebar-link disabled-link">
+          <NavLink to="/billing" className={getLinkClass}>
             <span className="nav-icon">🧾</span>
-            Invoices
-            <span className="coming-soon">Soon</span>
-          </div>
+            Billing
+          </NavLink>
 
           <div className="sidebar-link disabled-link">
             <span className="nav-icon">📦</span>
