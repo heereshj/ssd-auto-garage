@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import {
@@ -369,6 +370,7 @@ const Billing = () => {
             </Box>
           ) : selectedInvoice ? (
             <>
+              {/* INVOICE HEADER */}
               <Box
                 sx={{
                   display: "flex",
@@ -398,6 +400,62 @@ const Billing = () => {
 
               <Divider sx={{ my: 2 }} />
 
+              {/* GARAGE BRANDING */}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 2,
+                  mb: 2,
+                }}
+              >
+                {selectedInvoice.garageLogoUrl && (
+                  <Box
+                    component="img"
+                    src={selectedInvoice.garageLogoUrl}
+                    alt={selectedInvoice.garageName || "Garage logo"}
+                    sx={{
+                      width: 80,
+                      height: 80,
+                      objectFit: "contain",
+                    }}
+                  />
+                )}
+
+                <Box>
+                  <Typography variant="h5" fontWeight="700">
+                    {selectedInvoice.garageName || "Garage"}
+                  </Typography>
+
+                  {selectedInvoice.garagePhone && (
+                    <Typography variant="body2">
+                      Phone: {selectedInvoice.garagePhone}
+                    </Typography>
+                  )}
+
+                  {selectedInvoice.garageEmail && (
+                    <Typography variant="body2">
+                      Email: {selectedInvoice.garageEmail}
+                    </Typography>
+                  )}
+
+                  {selectedInvoice.garageAddress && (
+                    <Typography variant="body2">
+                      Address: {selectedInvoice.garageAddress}
+                    </Typography>
+                  )}
+
+                  {selectedInvoice.garageGstin && (
+                    <Typography variant="body2">
+                      GSTIN: {selectedInvoice.garageGstin}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+
+              <Divider sx={{ my: 2 }} />
+
+              {/* CUSTOMER DETAILS */}
               <Typography fontWeight="700" sx={{ mb: 1 }}>
                 Customer Details
               </Typography>
@@ -419,6 +477,7 @@ const Billing = () => {
 
               <Divider sx={{ my: 2 }} />
 
+              {/* INVOICE ITEMS */}
               <Typography fontWeight="700" sx={{ mb: 1 }}>
                 Invoice Items
               </Typography>
@@ -566,12 +625,27 @@ const Billing = () => {
                 </Typography>
               )}
 
+              {/* INVOICE NOTES */}
               {selectedInvoice.notes && (
                 <>
                   <Divider sx={{ my: 2 }} />
                   <Typography fontWeight="700">Notes</Typography>
                   <Typography variant="body2">
                     {selectedInvoice.notes}
+                  </Typography>
+                </>
+              )}
+
+              {/* GARAGE INVOICE FOOTER */}
+              {selectedInvoice.garageInvoiceFooter && (
+                <>
+                  <Divider sx={{ my: 2 }} />
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    textAlign="center"
+                  >
+                    {selectedInvoice.garageInvoiceFooter}
                   </Typography>
                 </>
               )}
@@ -623,7 +697,11 @@ const Billing = () => {
             label="Payment Amount (₹)"
             value={paymentAmount}
             onChange={(event) => setPaymentAmount(event.target.value)}
-            inputProps={{ min: "0.01", max: selectedInvoice?.balanceAmount, step: "0.01" }}
+            inputProps={{
+              min: "0.01",
+              max: selectedInvoice?.balanceAmount,
+              step: "0.01",
+            }}
             sx={{ mb: 2 }}
           />
 

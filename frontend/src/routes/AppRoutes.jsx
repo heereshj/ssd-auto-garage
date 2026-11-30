@@ -11,6 +11,7 @@ import JobCards from "../pages/JobCards";
 import Services from "../pages/Services";
 import Billing from "../pages/Billing";
 import Layout from "../components/Layout";
+import GarageProfile from "../pages/GarageProfile";
 
 const AppRoutes = () => {
   return (
@@ -24,6 +25,7 @@ const AppRoutes = () => {
           <Route path="job-cards" element={<JobCards />} />
           <Route path="services" element={<Services />} />
           <Route path="billing" element={<Billing />} />
+          <Route path="garage-profile" element={<GarageProfile />} />
         </Route>
       </Routes>
     </BrowserRouter>

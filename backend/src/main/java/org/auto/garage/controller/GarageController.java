@@ -41,4 +41,31 @@ public class GarageController {
                 )
         );
     }
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<GarageResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody GarageRequest request) {
+
+        GarageResponse response = garageService.update(id, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Garage profile updated successfully",
+                        response
+                )
+        );
+    }
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<GarageResponse>> getById(
+            @PathVariable Long id) {
+
+        GarageResponse response = garageService.getGarageById(id);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Garage fetched successfully",
+                        response
+                )
+        );
+    }
 }

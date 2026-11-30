@@ -1,3 +1,4 @@
+
 package org.auto.garage.service;
 
 import lombok.RequiredArgsConstructor;
@@ -20,10 +21,14 @@ public class GarageService {
 
     public GarageResponse create(GarageRequest request) {
         Garage garage = new Garage();
+
         garage.setName(request.name().trim());
         garage.setPhone(request.phone());
         garage.setEmail(request.email());
         garage.setAddress(request.address());
+        garage.setGstin(request.gstin());
+        garage.setLogoUrl(request.logoUrl());
+        garage.setInvoiceFooter(request.invoiceFooter());
 
         return toResponse(garageRepository.save(garage));
     }
@@ -35,7 +40,25 @@ public class GarageService {
                 .map(this::toResponse)
                 .toList();
     }
+    public GarageResponse update(Long id, GarageRequest request) {
+        Garage garage = getEntityById(id);
 
+        garage.setName(request.name().trim());
+        garage.setPhone(request.phone());
+        garage.setEmail(request.email());
+        garage.setAddress(request.address());
+        garage.setGstin(request.gstin());
+        garage.setLogoUrl(request.logoUrl());
+        garage.setInvoiceFooter(request.invoiceFooter());
+
+        return toResponse(garageRepository.save(garage));
+    }
+
+    @Transactional(readOnly = true)
+    public GarageResponse getGarageById(Long id) {
+        Garage garage = getEntityById(id);
+        return toResponse(garage);
+    }
     @Transactional(readOnly = true)
     public Garage getEntityById(Long id) {
         return garageRepository.findById(id)
@@ -53,6 +76,9 @@ public class GarageService {
                 garage.getPhone(),
                 garage.getEmail(),
                 garage.getAddress(),
+                garage.getGstin(),
+                garage.getLogoUrl(),
+                garage.getInvoiceFooter(),
                 garage.isActive()
         );
     }

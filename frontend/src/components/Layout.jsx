@@ -43,10 +43,10 @@ const Layout = () => {
           </NavLink>
 
           <NavLink to="/job-cards" className={getLinkClass}>
-            <span className="nav-icon">🛠️</span>
-            Job Cards
-          </NavLink>
-        </nav>
+                      <span className="nav-icon">🛠️</span>
+                      Job Cards
+                    </NavLink>
+                  </nav>
 
         <p className="sidebar-section">MANAGEMENT</p>
 
@@ -65,6 +65,10 @@ const Layout = () => {
           <NavLink to="/billing" className={getLinkClass}>
             <span className="nav-icon">🧾</span>
             Billing
+          </NavLink>
+          <NavLink to="/garage-profile" className={getLinkClass}>
+            <span className="nav-icon">🏢</span>
+            Garage Profile
           </NavLink>
 
           <div className="sidebar-link disabled-link">

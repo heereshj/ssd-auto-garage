@@ -1,3 +1,4 @@
+
 package org.auto.garage.entity;
 
 import jakarta.persistence.*;
@@ -29,6 +30,15 @@ public class Garage {
 
     @Column(length = 500)
     private String address;
+
+    @Column(length = 20)
+    private String gstin;
+
+    @Column(length = 500)
+    private String logoUrl;
+
+    @Column(length = 500)
+    private String invoiceFooter;
 
     @Column(nullable = false)
     private boolean active = true;

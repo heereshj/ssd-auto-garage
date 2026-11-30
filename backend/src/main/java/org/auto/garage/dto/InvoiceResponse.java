@@ -1,3 +1,4 @@
+
 package org.auto.garage.dto;
 
 import lombok.Builder;
@@ -17,6 +18,12 @@ public class InvoiceResponse {
 
     private Long garageId;
     private String garageName;
+    private String garagePhone;
+    private String garageEmail;
+    private String garageAddress;
+    private String garageGstin;
+    private String garageLogoUrl;
+    private String garageInvoiceFooter;
 
     private Long jobCardId;
     private String jobCardNumber;

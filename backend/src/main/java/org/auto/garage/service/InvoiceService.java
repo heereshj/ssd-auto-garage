@@ -231,6 +231,12 @@ public class InvoiceService {
 
                 .garageId(invoice.getGarage().getId())
                 .garageName(invoice.getGarage().getName())
+                .garagePhone(invoice.getGarage().getPhone())
+                .garageEmail(invoice.getGarage().getEmail())
+                .garageAddress(invoice.getGarage().getAddress())
+                .garageGstin(invoice.getGarage().getGstin())
+                .garageLogoUrl(invoice.getGarage().getLogoUrl())
+                .garageInvoiceFooter(invoice.getGarage().getInvoiceFooter())
 
                 .jobCardId(invoice.getJobCard().getId())
                 .jobCardNumber(invoice.getJobCard().getJobCardNumber())

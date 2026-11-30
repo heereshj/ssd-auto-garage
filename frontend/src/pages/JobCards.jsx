@@ -40,12 +40,7 @@ const emptyForm = {
   odometerReading: "",
   complaint: "",
   mechanicNotes: "",
-  serviceItems: [
-    {
-      serviceCatalogueId: "",
-      quantity: 1,
-    },
-  ],
+  serviceItems: [{ serviceCatalogueId: "", quantity: 1 }],
 };
 
 const workflowStages = [
@@ -54,6 +49,14 @@ const workflowStages = [
   "COMPLETED",
   "DELIVERED",
 ];
+
+const allowedTransitions = {
+  OPEN: ["IN_PROGRESS", "CANCELLED"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+  COMPLETED: ["DELIVERED"],
+  DELIVERED: [],
+  CANCELLED: [],
+};
 
 const getList = (response) => {
   if (Array.isArray(response)) return response;
@@ -85,6 +88,7 @@ const JobCards = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -223,9 +227,7 @@ const JobCards = () => {
     setForm((prev) => ({
       ...prev,
       serviceItems: prev.serviceItems.map((item, itemIndex) =>
-        itemIndex === index
-          ? { ...item, [field]: value }
-          : item
+        itemIndex === index ? { ...item, [field]: value } : item
       ),
     }));
   };
@@ -236,10 +238,7 @@ const JobCards = () => {
       ...prev,
       serviceItems: [
         ...prev.serviceItems,
-        {
-          serviceCatalogueId: "",
-          quantity: 1,
-        },
+        { serviceCatalogueId: "", quantity: 1 },
       ],
     }));
   };
@@ -358,11 +357,34 @@ const JobCards = () => {
     }
   };
 
-  // Update status and generate invoice on completion
+  const getStatusLabel = (status) =>
+    (status || "OPEN").replaceAll("_", " ");
+
+  // Update status with frontend transition validation
   const handleStatusChange = async (id, status) => {
+    const currentJobCard = jobCards.find(
+      (item) => Number(item.id) === Number(id)
+    );
+
+    if (!currentJobCard) {
+      setError("Job Card not found. Please refresh and try again.");
+      return false;
+    }
+
+    const currentStatus = currentJobCard.status || "OPEN";
+    const permittedStatuses = allowedTransitions[currentStatus] || [];
+
+    if (!permittedStatuses.includes(status)) {
+      setError(
+        `Invalid status transition: ${getStatusLabel(currentStatus)} to ${getStatusLabel(status)}.`
+      );
+      return false;
+    }
+
     try {
       setError("");
       setSuccess("");
+      setUpdatingStatusId(id);
 
       await updateJobCardStatus(id, status);
 
@@ -372,7 +394,6 @@ const JobCards = () => {
       if (status === "COMPLETED") {
         try {
           const response = await getInvoices(1);
-
           const invoiceList = getList(response);
 
           const existingInvoice = invoiceList.find(
@@ -415,6 +436,8 @@ const JobCards = () => {
       console.error("Update status error:", err);
       setError(getErrorMessage(err));
       return false;
+    } finally {
+      setUpdatingStatusId(null);
     }
   };
 
@@ -493,13 +516,11 @@ const JobCards = () => {
     }
   };
 
-  const getStatusLabel = (status) =>
-    (status || "OPEN").replaceAll("_", " ");
-
   // Render workflow for each Job Card
   const renderWorkflow = (jobCard) => {
     const status = jobCard.status || "OPEN";
     const currentIndex = Math.max(workflowStages.indexOf(status), 0);
+    const isUpdating = updatingStatusId === jobCard.id;
 
     return (
       <Box sx={{ minWidth: 260, maxWidth: 380 }}>
@@ -543,9 +564,7 @@ const JobCards = () => {
                           ? "#9e9e9e"
                           : "#757575",
                       border: "1px solid",
-                      borderColor: isCurrent
-                        ? "#90caf9"
-                        : "#e0e0e0",
+                      borderColor: isCurrent ? "#90caf9" : "#e0e0e0",
                       fontSize: 11,
                       fontWeight: 700,
                     }}
@@ -562,11 +581,12 @@ const JobCards = () => {
               <Button
                 variant="contained"
                 size="small"
+                disabled={isUpdating}
                 onClick={() =>
                   handleStatusChange(jobCard.id, "IN_PROGRESS")
                 }
               >
-                Start Work
+                {isUpdating ? "Updating..." : "Start Work"}
               </Button>
             )}
 
@@ -575,11 +595,12 @@ const JobCards = () => {
                 variant="contained"
                 color="success"
                 size="small"
+                disabled={isUpdating}
                 onClick={() =>
                   handleStatusChange(jobCard.id, "COMPLETED")
                 }
               >
-                Mark Completed
+                {isUpdating ? "Updating..." : "Mark Completed"}
               </Button>
             )}
 
@@ -588,11 +609,12 @@ const JobCards = () => {
                 variant="contained"
                 color="success"
                 size="small"
+                disabled={isUpdating}
                 onClick={() =>
                   handleStatusChange(jobCard.id, "DELIVERED")
                 }
               >
-                Mark Delivered
+                {isUpdating ? "Updating..." : "Mark Delivered"}
               </Button>
             )}
 
@@ -612,6 +634,7 @@ const JobCards = () => {
                 color="error"
                 size="small"
                 sx={{ ml: 1 }}
+                disabled={isUpdating}
                 onClick={() => handleOpenCancelDialog(jobCard)}
               >
                 Cancel Job Card
@@ -698,9 +721,7 @@ const JobCards = () => {
             borderRadius: 2,
           }}
         >
-          <Typography variant="h6">
-            No Job Cards Found
-          </Typography>
+          <Typography variant="h6">No Job Cards Found</Typography>
 
           <Typography
             variant="body2"
@@ -967,10 +988,7 @@ const JobCards = () => {
                         flexWrap: "wrap",
                       }}
                     >
-                      <FormControl
-                        sx={{ flex: 2, minWidth: 200 }}
-                        required
-                      >
+                      <FormControl sx={{ flex: 2, minWidth: 200 }} required>
                         <InputLabel>Service</InputLabel>
 
                         <Select
@@ -1181,6 +1199,7 @@ const JobCards = () => {
           <Button
             variant="contained"
             color="error"
+            disabled={updatingStatusId !== null}
             onClick={handleConfirmCancel}
           >
             Confirm Cancellation
