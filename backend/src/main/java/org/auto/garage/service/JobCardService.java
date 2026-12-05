@@ -31,6 +31,7 @@ public class JobCardService {
     private final CustomerRepository customerRepository;
     private final VehicleRepository vehicleRepository;
     private final ServiceCatalogueRepository serviceCatalogueRepository;
+    private final InvoiceService invoiceService;
 
     @Transactional(readOnly = true)
     public List<JobCardResponse> getAllJobCards() {
@@ -220,7 +221,6 @@ public class JobCardService {
 
         return convertToResponse(jobCardRepository.save(jobCard));
     }
-
 
     @Transactional
     public void deleteJobCard(Long id) {

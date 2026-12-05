@@ -240,6 +240,9 @@ public class InvoiceService {
 
                 .jobCardId(invoice.getJobCard().getId())
                 .jobCardNumber(invoice.getJobCard().getJobCardNumber())
+.vehicleNumber(invoice.getJobCard().getVehicle().getVehicleNumber())
+.vehicleModel(invoice.getJobCard().getVehicle().getModel())
+.vehicleType(invoice.getJobCard().getVehicle().getVehicleType().name())
 
                 .customerId(invoice.getCustomer().getId())
                 .customerName(invoice.getCustomer().getName())

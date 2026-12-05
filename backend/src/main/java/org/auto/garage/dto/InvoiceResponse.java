@@ -28,6 +28,10 @@ public class InvoiceResponse {
     private Long jobCardId;
     private String jobCardNumber;
 
+    private String vehicleNumber;
+    private String vehicleModel;
+    private String vehicleType;
+
     private Long customerId;
     private String customerName;
     private String customerPhone;

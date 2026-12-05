@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -23,6 +22,8 @@ import {
   getInvoiceById,
   recordPayment,
 } from "../api/invoiceApi";
+
+import InvoicePrint from "../components/InvoicePrint";
 
 // Temporary garage ID; this will become dynamic with multi-garage support.
 const GARAGE_ID = 1;
@@ -168,6 +169,11 @@ const Billing = () => {
     } finally {
       setPaymentLoading(false);
     }
+  };
+
+  const handlePrintInvoice = () => {
+    if (!selectedInvoice || detailsLoading) return;
+    window.print();
   };
 
   return (
@@ -477,6 +483,22 @@ const Billing = () => {
 
               <Divider sx={{ my: 2 }} />
 
+              {/* VEHICLE DETAILS */}
+              <Typography fontWeight="700" sx={{ mb: 1 }}>
+                Vehicle Details
+              </Typography>
+              <Typography>
+                Registration: {selectedInvoice.vehicleNumber || "—"}
+              </Typography>
+              <Typography>
+                Model: {selectedInvoice.vehicleModel || "—"}
+              </Typography>
+              <Typography>
+                Type: {selectedInvoice.vehicleType || "—"}
+              </Typography>
+
+              <Divider sx={{ my: 2 }} />
+
               {/* INVOICE ITEMS */}
               <Typography fontWeight="700" sx={{ mb: 1 }}>
                 Invoice Items
@@ -653,10 +675,25 @@ const Billing = () => {
           ) : (
             <Typography>No invoice details available.</Typography>
           )}
+
+          {/* PRINT-ONLY INVOICE */}
+          {selectedInvoice && (
+            <InvoicePrint invoice={selectedInvoice} />
+          )}
         </DialogContent>
 
         <DialogActions>
-          <Button onClick={() => setDetailsOpen(false)}>Close</Button>
+          <Button
+            variant="contained"
+            onClick={handlePrintInvoice}
+            disabled={!selectedInvoice || detailsLoading}
+          >
+            Print Invoice
+          </Button>
+
+          <Button onClick={() => setDetailsOpen(false)}>
+            Close
+          </Button>
         </DialogActions>
       </Dialog>
 

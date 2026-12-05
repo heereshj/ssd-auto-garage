@@ -11,8 +11,13 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getCustomers } from "../api/customerApi";
 import { getVehicles } from "../api/vehicleApi";
+import { getInvoices } from "../api/invoiceApi";
+import { getJobCards } from "../api/jobCardApi";
+import { useNavigate } from "react-router-dom";
 
-const COLORS = ["#ef4444", "#f59e0b", "#3b82f6", "#cbd5e1"];
+const GARAGE_ID = 1;
+
+const COLORS = ["#ef4444", "#f59e0b", "#3b82f6", "#94a3b8"];
 
 const getList = (response) => {
   if (Array.isArray(response)) return response;
@@ -39,23 +44,40 @@ const formatDate = (date) => {
   });
 };
 
+const formatCurrency = (amount) =>
+  Number(amount || 0).toLocaleString("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 2,
+  });
+
 const Dashboard = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [customers, setCustomers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [jobCards, setJobCards] = useState([]);
+  const [jobCardError, setJobCardError] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [invoiceError, setInvoiceError] = useState("");
 
   useEffect(() => {
     const loadDashboardData = async () => {
       try {
         setLoading(true);
         setError("");
+        setInvoiceError("");
+        setJobCardError("");
 
         const results = await Promise.allSettled([
           getCustomers(),
           getVehicles(),
+          getInvoices(GARAGE_ID),
+          getJobCards(),
         ]);
 
         if (results[0].status === "fulfilled") {
@@ -70,7 +92,24 @@ const Dashboard = () => {
           console.error("Vehicle API error:", results[1].reason);
         }
 
-        if (results.every((result) => result.status === "rejected")) {
+        if (results[2].status === "fulfilled") {
+          setInvoices(getList(results[2].value));
+        } else {
+          console.error("Invoice API error:", results[2].reason);
+          setInvoiceError("Unable to load invoice revenue data.");
+        }
+
+        if (results[3].status === "fulfilled") {
+          setJobCards(getList(results[3].value));
+        } else {
+          console.error("Job Card API error:", results[3].reason);
+          setJobCardError("Unable to load job card status data.");
+        }
+
+        if (
+          results[0].status === "rejected" &&
+          results[1].status === "rejected"
+        ) {
           setError("Unable to load dashboard data. Please check the backend.");
         }
       } catch (err) {
@@ -84,6 +123,43 @@ const Dashboard = () => {
     loadDashboardData();
   }, []);
 
+  const totalBilled = invoices.reduce(
+    (total, invoice) => total + Number(invoice.totalAmount || 0),
+    0
+  );
+
+  const totalCollected = invoices.reduce(
+    (total, invoice) => total + Number(invoice.amountPaid || 0),
+    0
+  );
+
+  const totalOutstanding = invoices.reduce(
+    (total, invoice) => total + Number(invoice.balanceAmount || 0),
+    0
+  );
+
+  // Job Card status summary
+  const pendingServiceCount = jobCards.filter((jobCard) =>
+    ["OPEN", "IN_PROGRESS"].includes(
+      String(jobCard.status || "").toUpperCase()
+    )
+  ).length;
+
+  const completedServiceCount = jobCards.filter(
+    (jobCard) =>
+      String(jobCard.status || "").toUpperCase() === "COMPLETED"
+  ).length;
+
+  const deliveredCount = jobCards.filter(
+    (jobCard) =>
+      String(jobCard.status || "").toUpperCase() === "DELIVERED"
+  ).length;
+
+  const cancelledCount = jobCards.filter(
+    (jobCard) =>
+      String(jobCard.status || "").toUpperCase() === "CANCELLED"
+  ).length;
+
   const today = getToday();
 
   const nextSevenDays = new Date();
@@ -95,23 +171,62 @@ const Dashboard = () => {
     String(nextSevenDays.getDate()).padStart(2, "0"),
   ].join("-");
 
+  // Check whether the vehicle's due service has already been completed.
+  const isServiceAlreadyCompleted = (vehicle) => {
+    if (!vehicle.nextServiceDate) return false;
+
+    const relevantJobCards = jobCards
+      .filter((jobCard) => {
+        const jobCardVehicleId =
+          jobCard.vehicle?.id ?? jobCard.vehicleId;
+
+        const status = String(jobCard.status || "").toUpperCase();
+
+        return (
+          String(jobCardVehicleId) === String(vehicle.id) &&
+          jobCard.serviceDate &&
+          jobCard.serviceDate >= vehicle.nextServiceDate &&
+          status !== "CANCELLED"
+        );
+      })
+      .sort((a, b) => {
+        const dateComparison = String(b.serviceDate).localeCompare(
+          String(a.serviceDate)
+        );
+
+        return dateComparison || Number(b.id || 0) - Number(a.id || 0);
+      });
+
+    const latestJobCard = relevantJobCards[0];
+
+    return (
+      latestJobCard &&
+      ["COMPLETED", "DELIVERED"].includes(
+        String(latestJobCard.status || "").toUpperCase()
+      )
+    );
+  };
+
   const overdueVehicles = vehicles.filter(
     (vehicle) =>
       vehicle.nextServiceDate &&
-      vehicle.nextServiceDate < today
+      vehicle.nextServiceDate < today &&
+      !isServiceAlreadyCompleted(vehicle)
   );
 
   const dueSoonVehicles = vehicles.filter(
     (vehicle) =>
       vehicle.nextServiceDate &&
       vehicle.nextServiceDate >= today &&
-      vehicle.nextServiceDate <= nextSevenDaysString
+      vehicle.nextServiceDate <= nextSevenDaysString &&
+      !isServiceAlreadyCompleted(vehicle)
   );
 
   const scheduledVehicles = vehicles.filter(
     (vehicle) =>
       vehicle.nextServiceDate &&
-      vehicle.nextServiceDate > nextSevenDaysString
+      vehicle.nextServiceDate > nextSevenDaysString &&
+      !isServiceAlreadyCompleted(vehicle)
   );
 
   const unscheduledVehicles = vehicles.filter(
@@ -126,7 +241,11 @@ const Dashboard = () => {
   ].filter((item) => item.value > 0);
 
   const reminders = vehicles
-    .filter((vehicle) => vehicle.nextServiceDate)
+    .filter(
+      (vehicle) =>
+        vehicle.nextServiceDate &&
+        !isServiceAlreadyCompleted(vehicle)
+    )
     .sort((a, b) =>
       a.nextServiceDate.localeCompare(b.nextServiceDate)
     )
@@ -146,15 +265,84 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div className="dashboard-date">
-          <span>Today</span>
-          <strong>
-            {new Date().toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })}
-          </strong>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "16px",
+          flexWrap: "wrap"
+        }}>
+          <button
+            onClick={() => navigate("/service-history")}
+            style={{
+              background: "#2563eb",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: "8px",
+              padding: "12px 20px",
+              fontSize: "14px",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}
+          >
+            📋 Service History
+          </button>
+
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "16px",
+            flexWrap: "wrap"
+          }}>
+            <button
+              onClick={() => navigate("/service-history")}
+              style={{
+                background: "#2563eb",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: "8px",
+                padding: "12px 20px",
+                fontSize: "14px",
+                fontWeight: 600,
+                cursor: "pointer"
+              }}
+            >
+              📋 Service History
+            </button>
+
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "16px",
+              flexWrap: "wrap"
+            }}>
+              <button
+                onClick={() => navigate("/service-history")}
+                style={{
+                  background: "#2563eb",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "12px 20px",
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  cursor: "pointer"
+                }}
+              >
+                📋 Service History
+              </button>
+
+              <div className="dashboard-date">
+                <span>Today</span>
+                <strong>
+                  {new Date().toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </strong>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -200,25 +388,154 @@ const Dashboard = () => {
 
       </div>
 
+      <section className="panel" style={{ marginBottom: "24px" }}>
+        <div className="panel-heading">
+          <div>
+            <h3>Job Card Status Overview</h3>
+            <p>Live servicing progress across all job cards</p>
+          </div>
+          <span className="panel-tag">
+            {loading ? "Loading..." : `${jobCards.length} job cards`}
+          </span>
+        </div>
+
+        {jobCardError ? (
+          <div className="chart-message">{jobCardError}</div>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+              gap: "16px",
+              marginTop: "18px",
+            }}
+          >
+            {[
+              {
+                label: "Pending Service",
+                value: pendingServiceCount,
+                description: "Open or work in progress",
+                color: "#d97706",
+                background: "#fff7ed",
+              },
+              {
+                label: "Service Completed",
+                value: completedServiceCount,
+                description: "Awaiting vehicle delivery",
+                color: "#16a34a",
+                background: "#f0fdf4",
+              },
+              {
+                label: "Delivered",
+                value: deliveredCount,
+                description: "Vehicles handed to customers",
+                color: "#2563eb",
+                background: "#eff6ff",
+              },
+              {
+                label: "Cancelled",
+                value: cancelledCount,
+                description: "Cancelled job cards",
+                color: "#dc2626",
+                background: "#fef2f2",
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                style={{
+                  padding: "18px",
+                  borderRadius: "12px",
+                  background: item.background,
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                <p style={{
+                  margin: "0 0 10px",
+                  color: "#475569",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                }}>
+                  {item.label}
+                </p>
+                <h2 style={{
+                  margin: "0 0 8px",
+                  color: item.color,
+                  fontSize: "28px",
+                }}>
+                  {loading ? "..." : item.value}
+                </h2>
+                <p style={{
+                  margin: 0,
+                  color: "#64748b",
+                  fontSize: "12px",
+                }}>
+                  {item.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <div className="dashboard-charts">
 
         <section className="panel revenue-panel">
           <div className="panel-heading">
             <div>
               <h3>Revenue Overview</h3>
-              <p>Garage earnings and business performance</p>
+              <p>Invoice and payment summary</p>
             </div>
-            <span className="panel-tag">Invoice integration pending</span>
+            <span className="panel-tag">
+              {loading ? "Loading..." : `${invoices.length} invoices`}
+            </span>
           </div>
 
-          <div className="empty-chart">
-            <div className="empty-chart-icon">₹</div>
-            <h4>Revenue analytics coming soon</h4>
-            <p>
-              Revenue charts will appear when the invoice and payment
-              APIs are connected.
-            </p>
-          </div>
+          {invoiceError ? (
+            <div className="chart-message">{invoiceError}</div>
+          ) : loading ? (
+            <div className="chart-message">Loading revenue data...</div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                gap: "16px",
+                padding: "20px 0",
+              }}
+            >
+              <div>
+                <p style={{ color: "#64748b", margin: "0 0 8px" }}>
+                  Total Invoices
+                </p>
+                <h2 style={{ margin: 0 }}>{invoices.length}</h2>
+              </div>
+
+              <div>
+                <p style={{ color: "#64748b", margin: "0 0 8px" }}>
+                  Total Billed
+                </p>
+                <h2 style={{ margin: 0 }}>{formatCurrency(totalBilled)}</h2>
+              </div>
+
+              <div>
+                <p style={{ color: "#64748b", margin: "0 0 8px" }}>
+                  Amount Collected
+                </p>
+                <h2 style={{ margin: 0, color: "#16a34a" }}>
+                  {formatCurrency(totalCollected)}
+                </h2>
+              </div>
+
+              <div>
+                <p style={{ color: "#64748b", margin: "0 0 8px" }}>
+                  Outstanding
+                </p>
+                <h2 style={{ margin: 0, color: "#dc2626" }}>
+                  {formatCurrency(totalOutstanding)}
+                </h2>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="panel service-panel">
@@ -258,12 +575,23 @@ const Dashboard = () => {
 
               <div className="chart-legend">
                 {serviceChartData.map((item, index) => (
-                  <div className="legend-item" key={item.name}>
+                  <div
+                    className="legend-item"
+                    key={item.name}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                    }}
+                  >
                     <span
                       className="legend-dot"
-                      style={{ background: COLORS[index] }}
+                      style={{
+                        background: COLORS[index],
+                        flexShrink: 0,
+                      }}
                     />
-                    <span>{item.name}</span>
+                    <span style={{ flex: 1 }}>{item.name}</span>
                     <strong>{item.value}</strong>
                   </div>
                 ))}
