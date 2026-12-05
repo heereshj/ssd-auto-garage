@@ -138,7 +138,6 @@ const Dashboard = () => {
     0
   );
 
-  // Job Card status summary
   const pendingServiceCount = jobCards.filter((jobCard) =>
     ["OPEN", "IN_PROGRESS"].includes(
       String(jobCard.status || "").toUpperCase()
@@ -171,7 +170,6 @@ const Dashboard = () => {
     String(nextSevenDays.getDate()).padStart(2, "0"),
   ].join("-");
 
-  // Check whether the vehicle's due service has already been completed.
   const isServiceAlreadyCompleted = (vehicle) => {
     if (!vehicle.nextServiceDate) return false;
 
@@ -255,7 +253,6 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-page">
-
       <div className="dashboard-heading">
         <div>
           <p className="eyebrow">OVERVIEW</p>
@@ -265,12 +262,14 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "16px",
-          flexWrap: "wrap"
-        }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "16px",
+            flexWrap: "wrap",
+          }}
+        >
           <button
             onClick={() => navigate("/service-history")}
             style={{
@@ -281,67 +280,21 @@ const Dashboard = () => {
               padding: "12px 20px",
               fontSize: "14px",
               fontWeight: 600,
-              cursor: "pointer"
+              cursor: "pointer",
             }}
           >
             📋 Service History
           </button>
 
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "16px",
-            flexWrap: "wrap"
-          }}>
-            <button
-              onClick={() => navigate("/service-history")}
-              style={{
-                background: "#2563eb",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "8px",
-                padding: "12px 20px",
-                fontSize: "14px",
-                fontWeight: 600,
-                cursor: "pointer"
-              }}
-            >
-              📋 Service History
-            </button>
-
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "16px",
-              flexWrap: "wrap"
-            }}>
-              <button
-                onClick={() => navigate("/service-history")}
-                style={{
-                  background: "#2563eb",
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "12px 20px",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-              >
-                📋 Service History
-              </button>
-
-              <div className="dashboard-date">
-                <span>Today</span>
-                <strong>
-                  {new Date().toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </strong>
-              </div>
-            </div>
+          <div className="dashboard-date">
+            <span>Today</span>
+            <strong>
+              {new Date().toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            </strong>
           </div>
         </div>
       </div>
@@ -349,7 +302,6 @@ const Dashboard = () => {
       {error && <div className="dashboard-error">{error}</div>}
 
       <div className="dashboard-stats">
-
         <div className="stat-card">
           <div className="stat-top">
             <span className="stat-icon blue">♙</span>
@@ -385,7 +337,6 @@ const Dashboard = () => {
           <h2>{loading ? "..." : dueSoonVehicles.length}</h2>
           <p>Services due in next 7 days</p>
         </div>
-
       </div>
 
       <section className="panel" style={{ marginBottom: "24px" }}>
@@ -449,26 +400,32 @@ const Dashboard = () => {
                   border: "1px solid #e2e8f0",
                 }}
               >
-                <p style={{
-                  margin: "0 0 10px",
-                  color: "#475569",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                }}>
+                <p
+                  style={{
+                    margin: "0 0 10px",
+                    color: "#475569",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                  }}
+                >
                   {item.label}
                 </p>
-                <h2 style={{
-                  margin: "0 0 8px",
-                  color: item.color,
-                  fontSize: "28px",
-                }}>
+                <h2
+                  style={{
+                    margin: "0 0 8px",
+                    color: item.color,
+                    fontSize: "28px",
+                  }}
+                >
                   {loading ? "..." : item.value}
                 </h2>
-                <p style={{
-                  margin: 0,
-                  color: "#64748b",
-                  fontSize: "12px",
-                }}>
+                <p
+                  style={{
+                    margin: 0,
+                    color: "#64748b",
+                    fontSize: "12px",
+                  }}
+                >
                   {item.description}
                 </p>
               </div>
@@ -478,7 +435,6 @@ const Dashboard = () => {
       </section>
 
       <div className="dashboard-charts">
-
         <section className="panel revenue-panel">
           <div className="panel-heading">
             <div>
@@ -603,7 +559,6 @@ const Dashboard = () => {
             </div>
           )}
         </section>
-
       </div>
 
       <section className="panel reminders-panel">
@@ -673,7 +628,6 @@ const Dashboard = () => {
           </div>
         )}
       </section>
-
     </div>
   );
 };

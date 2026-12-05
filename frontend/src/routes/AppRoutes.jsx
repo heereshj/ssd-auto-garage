@@ -1,3 +1,4 @@
+
 import {
   BrowserRouter,
   Routes,
@@ -13,6 +14,7 @@ import Services from "../pages/Services";
 import Billing from "../pages/Billing";
 import Layout from "../components/Layout";
 import GarageProfile from "../pages/GarageProfile";
+import ServiceHistory from "../pages/ServiceHistory";
 import Login from "../pages/Login";
 import ProtectedRoute from "../components/ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
@@ -45,6 +47,7 @@ const AppRoutes = () => {
           <Route path="customers" element={<Customers />} />
           <Route path="vehicles" element={<Vehicles />} />
           <Route path="job-cards" element={<JobCards />} />
+          <Route path="service-history" element={<ServiceHistory />} />
           <Route path="services" element={<Services />} />
           <Route path="billing" element={<Billing />} />
           <Route path="garage-profile" element={<GarageProfile />} />
